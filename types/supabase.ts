@@ -30,7 +30,7 @@ export interface Database {
           theme: string | null;
           updated_at: string;
         };
-        Insert: Omit<Database["public"]["Tables"]["users"]["Row"], "id" | "created_at" | "updated_at" | "theme" | "bio" | "age" | "occupation" | "university" | "availability"> & { theme?: string | null; bio?: string | null; age?: number | null; occupation?: string | null; university?: string | null; availability?: string | null };
+        Insert: Omit<Database["public"]["Tables"]["users"]["Row"], "id" | "created_at" | "updated_at" | "theme" | "hide_profile" | "bio" | "age" | "occupation" | "university" | "availability"> & { theme?: string | null; hide_profile?: boolean; bio?: string | null; age?: number | null; occupation?: string | null; university?: string | null; availability?: string | null };
         Update: Partial<Database["public"]["Tables"]["users"]["Insert"]>;
         Relationships: [
           { foreignKeyName: "users_auth_user_id_fkey"; columns: ["auth_user_id"]; referencedRelation: "auth.users"; referencedColumns: ["id"] }

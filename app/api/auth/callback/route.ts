@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 
 export async function GET(request: Request) {
@@ -69,7 +70,8 @@ export async function GET(request: Request) {
       const email = user.email ?? `google_${user.id.slice(0, 8)}`;
       const userPhone = user.phone ?? email;
 
-      const { error: insertError } = await supabase.from("users").insert({
+      const adminClient = createAdminClient();
+      const { error: insertError } = await adminClient.from("users").insert({
         auth_user_id: user.id,
         phone: userPhone,
         first_name: firstName,
@@ -83,14 +85,26 @@ export async function GET(request: Request) {
         season_rank: null,
         is_online: false,
         is_verified: false,
+        hide_profile: false,
         onboarding_step: 2,
       });
 
       if (insertError) {
         logger.error("Failed to create user profile from Google OAuth", {
           error: insertError.message,
+          details: insertError.details,
+          hint: insertError.hint,
+          code: insertError.code,
         });
-        return NextResponse.redirect(`${origin}/login?error=profile_creation_failed`);
+        return NextResponse.json(
+          {
+            message: insertError.message,
+            details: insertError.details,
+            hint: insertError.hint,
+            code: insertError.code,
+          },
+          { status: 500 }
+        );
       }
 
       const verifyUrl = new URL("/verify", origin);
