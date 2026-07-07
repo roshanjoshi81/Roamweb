@@ -85,7 +85,7 @@ export async function POST(request: Request) {
         .from("users")
         .insert({
           auth_user_id: user.id,
-          phone: user.phone ?? "",
+          phone: user.phone ?? null,
           first_name: firstName,
           hangout_style: parsed.data.hangoutStyle,
           trust_score: 5.0,

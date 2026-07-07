@@ -67,13 +67,11 @@ export async function GET(request: Request) {
         user.user_metadata?.name ??
         "Friend";
       const firstName = displayName.split(" ")[0];
-      const email = user.email ?? `google_${user.id.slice(0, 8)}`;
-      const userPhone = user.phone ?? email;
 
       const adminClient = createAdminClient();
       const { error: insertError } = await adminClient.from("users").insert({
         auth_user_id: user.id,
-        phone: userPhone,
+        phone: user.phone ?? null,
         first_name: firstName,
         hangout_style: "targeted",
         trust_score: 5.0,

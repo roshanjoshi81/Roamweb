@@ -120,7 +120,7 @@ export async function POST(request: Request) {
         .from("users")
         .insert({
           auth_user_id: user.id,
-          phone: user.phone ?? `anon_${user.id.slice(0, 8)}`,
+          phone: user.phone ?? null,
           first_name: user.user_metadata?.first_name ?? "Friend",
           hangout_style: "targeted",
           trust_score: 5.0,
