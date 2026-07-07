@@ -109,6 +109,8 @@ ON CONFLICT (id) DO NOTHING;
 -- =============================================================================
 -- PHASE 4: RLS Policies
 -- =============================================================================
+-- IMPORTANT: Supabase SQL Editor does not support CREATE OR REPLACE POLICY.
+-- All policies use DROP POLICY IF EXISTS + CREATE POLICY instead.
 -- Enable RLS on tables that may not have it yet (safe to run multiple times)
 
 DO $$ BEGIN
@@ -131,14 +133,18 @@ DO $$ BEGIN
 EXCEPTION WHEN OTHERS THEN NULL;
 END $$;
 
--- Policies on public schema tables (safe with CREATE OR REPLACE POLICY)
+-- NOTE: Supabase SQL Editor does not support CREATE OR REPLACE POLICY
+-- Use DROP + CREATE pattern instead for idempotency.
+
 -- From migration 003
-CREATE OR REPLACE POLICY "Users can manage own mutes"
+DROP POLICY IF EXISTS "Users can manage own mutes" ON muted_conversations;
+CREATE POLICY "Users can manage own mutes"
   ON muted_conversations FOR ALL
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
 -- From migration 004
-CREATE OR REPLACE POLICY "Users can view reactions in their conversations" ON message_reactions
+DROP POLICY IF EXISTS "Users can view reactions in their conversations" ON message_reactions;
+CREATE POLICY "Users can view reactions in their conversations" ON message_reactions
   FOR SELECT USING (
     EXISTS (
       SELECT 1 FROM messages m
@@ -148,71 +154,84 @@ CREATE OR REPLACE POLICY "Users can view reactions in their conversations" ON me
     )
   );
 
-CREATE OR REPLACE POLICY "Users can add their own reactions" ON message_reactions
+DROP POLICY IF EXISTS "Users can add their own reactions" ON message_reactions;
+CREATE POLICY "Users can add their own reactions" ON message_reactions
   FOR INSERT WITH CHECK (user_id = auth.uid());
 
-CREATE OR REPLACE POLICY "Users can delete their own reactions" ON message_reactions
+DROP POLICY IF EXISTS "Users can delete their own reactions" ON message_reactions;
+CREATE POLICY "Users can delete their own reactions" ON message_reactions
   FOR DELETE USING (user_id = auth.uid());
 
 -- From migration 007
-CREATE OR REPLACE POLICY "Users can read own notifications"
+DROP POLICY IF EXISTS "Users can read own notifications" ON notifications;
+CREATE POLICY "Users can read own notifications"
   ON notifications FOR SELECT
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
-CREATE OR REPLACE POLICY "Users can update own notifications"
+DROP POLICY IF EXISTS "Users can update own notifications" ON notifications;
+CREATE POLICY "Users can update own notifications"
   ON notifications FOR UPDATE
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
--- From migration 002: policies on public tables are safe with CREATE OR REPLACE POLICY
--- Only policies on storage.objects need the DO $$ / EXECUTE workaround.
--- These policies are safe because they are on user-owned tables, not storage.
+-- From migration 002: policies on public tables
+-- Use DROP + CREATE pattern instead of CREATE OR REPLACE
 
--- ALTER blocked_users already has RLS from migration 001, but policies
--- from 001 may already exist. 002 uses CREATE OR REPLACE, which is fine.
-CREATE OR REPLACE POLICY "Users can see own blocks"
+-- Blocked users
+DROP POLICY IF EXISTS "Users can see own blocks" ON blocked_users;
+CREATE POLICY "Users can see own blocks"
   ON blocked_users FOR SELECT
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = blocker_id));
 
-CREATE OR REPLACE POLICY "Users can block others"
+DROP POLICY IF EXISTS "Users can block others" ON blocked_users;
+CREATE POLICY "Users can block others"
   ON blocked_users FOR INSERT
   WITH CHECK (auth.uid() = (SELECT auth_user_id FROM users WHERE id = blocker_id));
 
-CREATE OR REPLACE POLICY "Users can unblock"
+DROP POLICY IF EXISTS "Users can unblock" ON blocked_users;
+CREATE POLICY "Users can unblock"
   ON blocked_users FOR DELETE
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = blocker_id));
 
 -- User photos
-CREATE OR REPLACE POLICY "Anyone can view user photos"
+DROP POLICY IF EXISTS "Anyone can view user photos" ON user_photos;
+CREATE POLICY "Anyone can view user photos"
   ON user_photos FOR SELECT
   USING (true);
 
-CREATE OR REPLACE POLICY "Users can manage own photos"
+DROP POLICY IF EXISTS "Users can manage own photos" ON user_photos;
+CREATE POLICY "Users can manage own photos"
   ON user_photos FOR INSERT
   WITH CHECK (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
-CREATE OR REPLACE POLICY "Users can update own photos"
+DROP POLICY IF EXISTS "Users can update own photos" ON user_photos;
+CREATE POLICY "Users can update own photos"
   ON user_photos FOR UPDATE
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
-CREATE OR REPLACE POLICY "Users can delete own photos"
+DROP POLICY IF EXISTS "Users can delete own photos" ON user_photos;
+CREATE POLICY "Users can delete own photos"
   ON user_photos FOR DELETE
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
 -- User interests
-CREATE OR REPLACE POLICY "Anyone can view user interests"
+DROP POLICY IF EXISTS "Anyone can view user interests" ON user_interests;
+CREATE POLICY "Anyone can view user interests"
   ON user_interests FOR SELECT
   USING (true);
 
-CREATE OR REPLACE POLICY "Users can manage own interests"
+DROP POLICY IF EXISTS "Users can manage own interests" ON user_interests;
+CREATE POLICY "Users can manage own interests"
   ON user_interests FOR INSERT
   WITH CHECK (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
-CREATE OR REPLACE POLICY "Users can delete own interests"
+DROP POLICY IF EXISTS "Users can delete own interests" ON user_interests;
+CREATE POLICY "Users can delete own interests"
   ON user_interests FOR DELETE
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
 -- Hangout participants
-CREATE OR REPLACE POLICY "Users can see participants in own hangouts"
+DROP POLICY IF EXISTS "Users can see participants in own hangouts" ON hangout_participants;
+CREATE POLICY "Users can see participants in own hangouts"
   ON hangout_participants FOR SELECT
   USING (auth.uid() IN (
     SELECT u.auth_user_id FROM hangouts h
@@ -221,70 +240,85 @@ CREATE OR REPLACE POLICY "Users can see participants in own hangouts"
     WHERE h.id = hangout_id
   ));
 
-CREATE OR REPLACE POLICY "Users can join hangouts"
+DROP POLICY IF EXISTS "Users can join hangouts" ON hangout_participants;
+CREATE POLICY "Users can join hangouts"
   ON hangout_participants FOR INSERT
   WITH CHECK (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
 -- Points history
-CREATE OR REPLACE POLICY "Users can see own points"
+DROP POLICY IF EXISTS "Users can see own points" ON points_history;
+CREATE POLICY "Users can see own points"
   ON points_history FOR SELECT
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
-CREATE OR REPLACE POLICY "Service role can insert points"
+DROP POLICY IF EXISTS "Service role can insert points" ON points_history;
+CREATE POLICY "Service role can insert points"
   ON points_history FOR INSERT
   WITH CHECK (true);
 
 -- Streaks
-CREATE OR REPLACE POLICY "Users can see own streak"
+DROP POLICY IF EXISTS "Users can see own streak" ON streaks;
+CREATE POLICY "Users can see own streak"
   ON streaks FOR SELECT
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
-CREATE OR REPLACE POLICY "Users can manage own streak"
+DROP POLICY IF EXISTS "Users can manage own streak" ON streaks;
+CREATE POLICY "Users can manage own streak"
   ON streaks FOR INSERT
   WITH CHECK (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
-CREATE OR REPLACE POLICY "Users can update own streak"
+DROP POLICY IF EXISTS "Users can update own streak" ON streaks;
+CREATE POLICY "Users can update own streak"
   ON streaks FOR UPDATE
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
 -- Skin collections
-CREATE OR REPLACE POLICY "Users can see own skins"
+DROP POLICY IF EXISTS "Users can see own skins" ON skin_collections;
+CREATE POLICY "Users can see own skins"
   ON skin_collections FOR SELECT
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
-CREATE OR REPLACE POLICY "Users can update own skins"
+DROP POLICY IF EXISTS "Users can update own skins" ON skin_collections;
+CREATE POLICY "Users can update own skins"
   ON skin_collections FOR UPDATE
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
 -- Quest progress
-CREATE OR REPLACE POLICY "Users can see own quests"
+DROP POLICY IF EXISTS "Users can see own quests" ON quest_progress;
+CREATE POLICY "Users can see own quests"
   ON quest_progress FOR SELECT
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
-CREATE OR REPLACE POLICY "Users can insert own quest progress"
+DROP POLICY IF EXISTS "Users can insert own quest progress" ON quest_progress;
+CREATE POLICY "Users can insert own quest progress"
   ON quest_progress FOR INSERT
   WITH CHECK (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
-CREATE OR REPLACE POLICY "Users can update own quests"
+DROP POLICY IF EXISTS "Users can update own quests" ON quest_progress;
+CREATE POLICY "Users can update own quests"
   ON quest_progress FOR UPDATE
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = user_id));
 
 -- Quests
-CREATE OR REPLACE POLICY "Anyone can view active quests"
+DROP POLICY IF EXISTS "Anyone can view active quests" ON quests;
+CREATE POLICY "Anyone can view active quests"
   ON quests FOR SELECT
   USING (is_active = true);
 
 -- Seasons
-CREATE OR REPLACE POLICY "Anyone can view seasons"
+DROP POLICY IF EXISTS "Anyone can view seasons" ON seasons;
+CREATE POLICY "Anyone can view seasons"
   ON seasons FOR SELECT
   USING (true);
 
 -- User reports
-CREATE OR REPLACE POLICY "Users can report others"
+DROP POLICY IF EXISTS "Users can report others" ON user_reports;
+CREATE POLICY "Users can report others"
   ON user_reports FOR INSERT
   WITH CHECK (auth.uid() = (SELECT auth_user_id FROM users WHERE id = reporter_id));
 
-CREATE OR REPLACE POLICY "Users can see own reports"
+DROP POLICY IF EXISTS "Users can see own reports" ON user_reports;
+CREATE POLICY "Users can see own reports"
   ON user_reports FOR SELECT
   USING (auth.uid() = (SELECT auth_user_id FROM users WHERE id = reporter_id));
 
