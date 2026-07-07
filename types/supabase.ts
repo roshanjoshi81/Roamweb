@@ -7,7 +7,7 @@ export interface Database {
         Row: {
           id: string;
           auth_user_id: string;
-          phone: string;
+          phone: string | null;
           first_name: string;
           hangout_style: "targeted" | "open" | "broadcast";
           trust_score: number;
