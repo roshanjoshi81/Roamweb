@@ -42,6 +42,9 @@ export async function POST(request: Request) {
       );
     }
 
+    // DIAGNOSTIC: trace phone value
+    console.log("[DIAG] verify-selfie: user_id=", user.id, "user.phone=", user.phone, "phone_to_insert=", (user.phone || null));
+
     const formData = await request.formData();
     const file = formData.get("selfie") as File | null;
     logger.info("[AUDIT] formData parsed", { hasFile: !!file, fileName: file?.name, fileSize: file?.size, fileType: file?.type });
@@ -105,6 +108,8 @@ export async function POST(request: Request) {
       .maybeSingle();
     logger.info("[AUDIT] existing profile", { exists: !!existingProfile, profileId: existingProfile?.id });
 
+    console.log("[DIAG] verify-selfie: existing_profile_found=", !!existingProfile, "profile_id=", existingProfile?.id);
+
     let profileId: string;
 
     if (existingProfile) {
@@ -120,7 +125,7 @@ export async function POST(request: Request) {
         .from("users")
         .insert({
           auth_user_id: user.id,
-          phone: user.phone ?? null,
+          phone: user.phone || null,
           first_name: user.user_metadata?.first_name ?? "Friend",
           hangout_style: "targeted",
           trust_score: 5.0,
