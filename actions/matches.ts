@@ -174,3 +174,53 @@ export async function createMatch(recipientId: string, mode: string) {
   if (error) throw error;
   return data;
 }
+
+export async function suggestMeetup(matchId: string) {
+  const supabase = await createClient();
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Authentication required");
+
+  const { data: currentUser } = await supabase
+    .from("users")
+    .select("id")
+    .eq("auth_user_id", user.id)
+    .single();
+
+  if (!currentUser) throw new Error("Profile not found");
+
+  const { data: match } = await supabase
+    .from("matches")
+    .select("id, initiator_id, recipient_id")
+    .eq("id", matchId)
+    .single();
+
+  if (!match) throw new Error("Match not found");
+  if (match.initiator_id !== currentUser.id && match.recipient_id !== currentUser.id) {
+    throw new Error("Not a participant of this match");
+  }
+
+  const { data: existingHangout } = await supabase
+    .from("hangouts")
+    .select("id")
+    .eq("match_id", matchId)
+    .maybeSingle();
+
+  if (existingHangout) return existingHangout;
+
+  const { data, error } = await supabase
+    .from("hangouts")
+    .insert({
+      match_id: matchId,
+      scheduled_at: new Date(Date.now() + 3600000).toISOString(),
+      status: "scheduled",
+      place_id: null,
+      verified_at: null,
+      duration_minutes: null,
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}

@@ -25,13 +25,20 @@ export async function sendMessage(matchId: string, content: string, replyToId?: 
 
   if (!match) throw new Error("Match not found");
 
+  const { data: existingHangout } = await supabase
+    .from("hangouts")
+    .select("id")
+    .eq("match_id", matchId)
+    .maybeSingle();
+
   const { count } = await supabase
     .from("messages")
     .select("*", { count: "exact", head: true })
     .eq("match_id", matchId);
 
   const messageCount = count ?? 0;
-  if (messageCount >= MAX_MESSAGES_PRE_MEETUP) {
+
+  if (!existingHangout && messageCount >= MAX_MESSAGES_PRE_MEETUP) {
     throw new Error("Message limit reached. Schedule a meetup to continue chatting.");
   }
 

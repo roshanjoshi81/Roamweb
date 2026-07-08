@@ -38,6 +38,7 @@ const ALL_INTERESTS = [
 
 interface ProfileData {
   firstName: string;
+  username: string | null;
   trustScore: number;
   interests: Array<{ id: string; label: string }>;
   totalHangouts: number;
@@ -66,6 +67,7 @@ export default function ProfilePage() {
 
   const [editField, setEditField] = useState<string | null>(null);
   const [savingField, setSavingField] = useState<string | null>(null);
+  const [editUsername, setEditUsername] = useState("");
   const [editBio, setEditBio] = useState("");
   const [editAge, setEditAge] = useState("");
   const [editOccupation, setEditOccupation] = useState("");
@@ -79,6 +81,7 @@ export default function ProfilePage() {
         if (isDemoMode && currentDemoUser) {
           setProfile({
             firstName: currentDemoUser.firstName,
+            username: currentDemoUser.username ?? null,
             trustScore: currentDemoUser.trustScore,
             interests: currentDemoUser.interests.map((i) => ({ id: i.id, label: i.label })),
             totalHangouts: currentDemoUser.totalHangouts,
@@ -110,7 +113,7 @@ export default function ProfilePage() {
         const { data: me } = await supabase
           .from("users")
           .select(`
-            first_name, trust_score, total_hangouts,
+            first_name, username, trust_score, total_hangouts,
             total_friends, current_streak, longest_streak, season_points, season_rank, created_at,
             bio, age, occupation, university, availability,
             user_photos(photo_url), user_interests(interests(id, label))
@@ -134,6 +137,7 @@ export default function ProfilePage() {
 
         setProfile({
           firstName: (me as Record<string, unknown>).first_name as string,
+          username: (me as Record<string, unknown>).username as string | null ?? null,
           trustScore: (me as Record<string, unknown>).trust_score as number,
           interests,
           totalHangouts: (me as Record<string, unknown>).total_hangouts as number,
@@ -164,6 +168,7 @@ export default function ProfilePage() {
   function startEdit(field: string) {
     if (!profile) return;
     setEditField(field);
+    setEditUsername(profile.username ?? "");
     setEditBio(profile.bio);
     setEditAge(profile.age > 0 ? String(profile.age) : "");
     setEditOccupation(profile.occupation);
@@ -182,7 +187,8 @@ export default function ProfilePage() {
     try {
       if (isDemoMode) {
         const updated = { ...profile };
-        if (field === "bio") updated.bio = editBio;
+        if (field === "username") updated.username = editUsername || null;
+        else if (field === "bio") updated.bio = editBio;
         else if (field === "age") updated.age = parseInt(editAge, 10) || 0;
         else if (field === "occupation") updated.occupation = editOccupation;
         else if (field === "university") updated.university = editUniversity;
@@ -209,7 +215,8 @@ export default function ProfilePage() {
       }
 
       const body: Record<string, unknown> = {};
-      if (field === "bio") body.bio = editBio;
+      if (field === "username") body.username = editUsername || null;
+      else if (field === "bio") body.bio = editBio;
       else if (field === "age") body.age = parseInt(editAge, 10) || 0;
       else if (field === "occupation") body.occupation = editOccupation;
       else if (field === "university") body.university = editUniversity;
@@ -257,7 +264,8 @@ export default function ProfilePage() {
         });
       } else {
         const updated = { ...profile };
-        if (field === "bio") updated.bio = editBio;
+        if (field === "username") updated.username = editUsername || null;
+        else if (field === "bio") updated.bio = editBio;
         else if (field === "age") updated.age = parseInt(editAge, 10) || 0;
         else if (field === "occupation") updated.occupation = editOccupation;
         else if (field === "university") updated.university = editUniversity;
@@ -284,16 +292,30 @@ export default function ProfilePage() {
     fileInputRef.current?.click();
   }
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !profile) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const dataUrl = ev.target?.result as string;
-      setProfile({ ...profile, photos: [dataUrl] });
-      toast("Photo updated", "success");
-    };
-    reader.readAsDataURL(file);
+    if (isDemoMode) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = ev.target?.result as string;
+        setProfile({ ...profile, photos: [dataUrl] });
+        toast("Photo updated", "success");
+      };
+      reader.readAsDataURL(file);
+    } else {
+      const formData = new FormData();
+      formData.append("file", file);
+      try {
+        const res = await fetch("/api/upload/photo", { method: "POST", body: formData });
+        if (!res.ok) { toast("Failed to upload photo", "error"); return; }
+        const data = await res.json();
+        setProfile({ ...profile, photos: [data.url] });
+        toast("Photo updated", "success");
+      } catch {
+        toast("Failed to upload photo", "error");
+      }
+    }
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -335,6 +357,15 @@ export default function ProfilePage() {
             Lv.{getLevelForXP(calculateXP(profile.seasonPoints))}
           </span>
         </h1>
+        <div className="mt-1 flex items-center justify-center gap-2 text-sm text-text-secondary">
+          {profile.username ? (
+            <span className="text-brand-500 font-medium">{profile.username}</span>
+          ) : editField === "username" ? null : (
+            <button onClick={() => startEdit("username")} className="text-xs text-brand-500 hover:underline">
+              Add username
+            </button>
+          )}
+        </div>
         <div className="mt-1 flex items-center justify-center gap-2 text-sm text-text-secondary">
           <MapPin className="h-3 w-3" />
           <span>Kathmandu</span>
@@ -414,6 +445,36 @@ export default function ProfilePage() {
           <CardTitle className="text-sm font-semibold">About</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-medium text-text-secondary">Username</span>
+              {editField !== "username" && profile.username && (
+                <button onClick={() => startEdit("username")} className="text-xs text-brand-500 hover:underline">
+                  <Edit3 className="h-3 w-3 inline mr-0.5" />
+                  Edit
+                </button>
+              )}
+            </div>
+            {editField === "username" ? (
+              <div className="space-y-2">
+                <Input
+                  value={editUsername}
+                  onChange={(e) => setEditUsername(e.target.value)}
+                  placeholder="@username"
+                />
+                <div className="flex gap-2 justify-end">
+                  <Button variant="ghost" size="sm" onClick={cancelEdit}>
+                    <X className="h-3 w-3 mr-1" /> Cancel
+                  </Button>
+                  <Button size="sm" loading={savingField === "username"} onClick={() => saveField("username")}>
+                    <Save className="h-3 w-3 mr-1" /> Save
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-text-primary">{profile.username || "No username set"}</p>
+            )}
+          </div>
           <div>
             <div className="flex items-center justify-between mb-1">
               <span className="text-xs font-medium text-text-secondary">Bio</span>

@@ -46,9 +46,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // DIAGNOSTIC: trace phone value and profile existence
-    console.log("[DIAG] register: user_id=", user.id, "user.phone=", user.phone, "phone_to_insert=", (user.phone || null));
-
     const adminClient = createAdminClient();
 
     const { data: existingProfile } = await adminClient
@@ -56,8 +53,6 @@ export async function POST(request: Request) {
       .select("id, first_name")
       .eq("auth_user_id", user.id)
       .maybeSingle();
-
-    console.log("[DIAG] register: existing_profile_found=", !!existingProfile, "profile_id=", existingProfile?.id);
 
     const firstName = parsed.data.firstName || existingProfile?.first_name || user.user_metadata?.first_name || "Friend";
 

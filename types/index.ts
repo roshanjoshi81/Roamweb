@@ -30,6 +30,7 @@ export interface Interest {
 export interface UserPublic {
   id: string;
   firstName: string;
+  username?: string | null;
   photos: string[];
   interests: Interest[];
   distanceMeters: number;

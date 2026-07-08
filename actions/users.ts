@@ -48,13 +48,16 @@ export async function getNearbyUsers() {
 export async function getUserProfile(userId: string) {
   const supabase = await createClient();
 
+  const { data: { user: authUser } } = await supabase.auth.getUser();
+  if (!authUser) throw new Error("Authentication required");
+
   const { data: user, error } = await supabase
     .from("users")
     .select(`
-      *, 
+      id, first_name, username, bio, age, occupation, university, availability,
+      trust_score, total_hangouts, total_friends, is_online, is_verified, hide_profile,
       user_photos(photo_url, is_primary),
-      user_interests(interests(id, label, icon, category)),
-      skin_collections(skin_id, level, skins(id, name, rarity))
+      user_interests(interests(id, label, icon, category))
     `)
     .eq("id", userId)
     .single();

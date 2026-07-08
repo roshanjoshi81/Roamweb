@@ -11,14 +11,24 @@ export async function PUT(request: Request) {
     }
 
     const body = await request.json();
-    const { bio, age, occupation, university, availability, first_name } = body;
+    const { bio, age, occupation, university, availability, first_name, username } = body;
 
     const adminClient = createAdminClient();
 
+    const dbFields: Record<string, string | number | null> = {};
+
     if (typeof first_name === "string") {
+      dbFields.first_name = first_name;
+    }
+
+    if (username !== undefined) {
+      dbFields.username = username;
+    }
+
+    if (Object.keys(dbFields).length > 0) {
       const { error: updateError } = await adminClient
         .from("users")
-        .update({ first_name } as never)
+        .update(dbFields as never)
         .eq("auth_user_id", user.id);
 
       if (updateError) {

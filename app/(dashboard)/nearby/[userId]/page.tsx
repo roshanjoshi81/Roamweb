@@ -105,6 +105,19 @@ export default function UserProfilePage() {
     load();
   }, [userId, isDemoMode, currentDemoUser]);
 
+  const handleMessage = async () => {
+    if (isDemoMode) return;
+    try {
+      const { createMatch } = await import("@/actions/matches");
+      const match = await createMatch(userId, "targeted");
+      if (match?.id) {
+        router.push(`/matches/${match.id}`);
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Failed to start conversation", "error");
+    }
+  };
+
   const handleBlock = async () => {
     if (!profile) return;
     setBlocking(true);
@@ -197,7 +210,7 @@ export default function UserProfilePage() {
           </div>
 
           <div className="space-y-4">
-            <Button variant="primary" className="w-full">
+            <Button variant="primary" className="w-full" onClick={handleMessage}>
               <MessageCircle className="mr-2 h-4 w-4" /> Send Message
             </Button>
             <div className="flex gap-2">

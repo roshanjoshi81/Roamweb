@@ -9,12 +9,14 @@ interface ThemeContextValue {
   theme: Theme;
   resolvedTheme: "light" | "dark";
   setTheme: (theme: Theme) => void;
+  mounted: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
   theme: "system",
   resolvedTheme: "light",
   setTheme: () => {},
+  mounted: false,
 });
 
 export function useTheme() {
@@ -47,26 +49,38 @@ function resolveTheme(theme: Theme): "light" | "dark" {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => getStoredTheme() ?? "system");
-  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">(() =>
-    resolveTheme(getStoredTheme() ?? "system")
-  );
+  const [mounted, setMounted] = useState(false);
+  const [theme, setThemeState] = useState<Theme>("system");
+  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
+    setMounted(true);
+    const stored = getStoredTheme();
+    if (stored) {
+      setThemeState(stored);
+      setResolvedTheme(resolveTheme(stored));
+    } else {
+      const system = getSystemTheme();
+      if (system !== "light") setResolvedTheme(system);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!mounted) return;
     applyThemeClass(resolvedTheme);
-  }, [resolvedTheme]);
+  }, [resolvedTheme, mounted]);
 
   useEffect(() => {
+    if (!mounted) return;
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = () => {
       if (theme === "system") {
-        const resolved = getSystemTheme();
-        setResolvedTheme(resolved);
+        setResolvedTheme(getSystemTheme());
       }
     };
     mediaQuery.addEventListener("change", handler);
     return () => mediaQuery.removeEventListener("change", handler);
-  }, [theme]);
+  }, [theme, mounted]);
 
   const setTheme = useCallback(async (newTheme: Theme) => {
     setThemeState(newTheme);
@@ -90,7 +104,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme, mounted }}>
       {children}
     </ThemeContext.Provider>
   );

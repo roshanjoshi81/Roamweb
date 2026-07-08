@@ -1,10 +1,24 @@
 const rateMap = new Map<string, { count: number; resetAt: number }>();
 
+const CLEANUP_INTERVAL = 60_000;
+let lastCleanup = Date.now();
+
+function cleanupStaleEntries(): void {
+  const now = Date.now();
+  if (now - lastCleanup < CLEANUP_INTERVAL) return;
+  lastCleanup = now;
+  for (const [key, entry] of rateMap) {
+    if (now > entry.resetAt) rateMap.delete(key);
+  }
+}
+
 export function checkRateLimit(
   key: string,
   maxRequests: number,
   windowMs: number
 ): { allowed: boolean; remaining: number; resetInMs: number } {
+  cleanupStaleEntries();
+
   const now = Date.now();
   const entry = rateMap.get(key);
 

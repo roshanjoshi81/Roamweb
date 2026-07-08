@@ -7,6 +7,7 @@ import { Avatar, OnlineIndicator } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { ProfileCardSkeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Search, SlidersHorizontal, Eye, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -14,6 +15,7 @@ import type { UserPublic } from "@/types";
 import { useDemo } from "@/hooks/use-demo";
 import { usePresence } from "@/hooks/use-presence";
 import { getOtherDemoUsers } from "@/lib/demo";
+import { useToast } from "@/components/ui/toast";
 
 const ALL_TAGS = ["All", "Coffee Chat", "Explorer", "Beer Buddy", "Gym", "Study", "Music", "Art", "Food Explorer"];
 
@@ -22,8 +24,13 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [activeTag, setActiveTag] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [sortBy, setSortBy] = useState<"distance" | "trust" | "hangouts">("distance");
+  const [onlineOnly, setOnlineOnly] = useState(false);
   const { isDemoMode, currentDemoUser } = useDemo();
   const presenceMap = usePresence(currentDemoUser?.id ?? null);
+  const router = useRouter();
+  const { toast } = useToast();
 
   useEffect(() => {
     async function loadNearby() {
@@ -115,32 +122,16 @@ export default function DashboardPage() {
   const handleHangout = useCallback(async (targetUserId: string) => {
     if (isDemoMode) return;
     try {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data: me } = await supabase
-        .from("users")
-        .select("id, hangout_style")
-        .eq("auth_user_id", user.id)
-        .single();
-
-      if (!me) return;
-
-      await supabase.from("matches").insert({
-        initiator_id: me.id,
-        recipient_id: targetUserId,
-        mode: me.hangout_style,
-        status: "pending",
-        timeout_at: null,
-        vanish_mode: false,
-        vanish_timer: null,
-        chat_theme: "default",
-      });
-    } catch {
-      // silently fail — user sees no change
+      const { createMatch } = await import("@/actions/matches");
+      const match = await createMatch(targetUserId, "targeted");
+      if (match?.id) {
+        toast("Hangout started!", "success");
+        router.push(`/matches/${match.id}`);
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Failed to start hangout", "error");
     }
-  }, [isDemoMode]);
+  }, [isDemoMode, router, toast]);
 
   const handleSetOnline = useCallback(async () => {
     if (isDemoMode) return;
@@ -158,14 +149,21 @@ export default function DashboardPage() {
     }
   }, [isDemoMode]);
 
-  const filteredUsers = users.filter((u) => {
-    const matchesTag =
-      activeTag === "All" ||
-      u.interests.some((i) => i?.label === activeTag);
-    const matchesSearch =
-      u.firstName.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesTag && matchesSearch;
-  });
+  const filteredUsers = users
+    .filter((u) => {
+      const matchesTag =
+        activeTag === "All" ||
+        u.interests.some((i) => i?.label === activeTag);
+      const matchesSearch =
+        u.firstName.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesOnline = !onlineOnly || u.isOnline;
+      return matchesTag && matchesSearch && matchesOnline;
+    })
+    .sort((a, b) => {
+      if (sortBy === "trust") return b.trustScore - a.trustScore;
+      if (sortBy === "hangouts") return b.hangoutCount - a.hangoutCount;
+      return a.distanceMeters - b.distanceMeters;
+    });
 
   return (
     <div className="mx-auto max-w-4xl p-4 md:p-6">
@@ -186,10 +184,38 @@ export default function DashboardPage() {
             className="pl-9"
           />
         </div>
-        <Button variant="outline" size="icon" aria-label="Filters">
+        <Button variant="outline" size="icon" aria-label="Filters" onClick={() => setShowFilters(!showFilters)}>
           <SlidersHorizontal className="h-4 w-4" />
         </Button>
       </div>
+
+      {showFilters && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border-default bg-bg-secondary p-3">
+          <span className="text-xs font-medium text-text-secondary">Sort by:</span>
+          {(["distance", "trust", "hangouts"] as const).map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => setSortBy(opt)}
+              className={cn(
+                "rounded px-2 py-1 text-xs font-medium transition-colors",
+                sortBy === opt
+                  ? "bg-brand-500 text-white"
+                  : "text-text-secondary hover:text-text-primary"
+              )}
+            >
+              {opt === "distance" ? "Distance" : opt === "trust" ? "Trust Score" : "Hangouts"}
+            </button>
+          ))}
+          <span className="text-xs font-medium text-text-secondary ml-2">Online only:</span>
+          <input
+            type="checkbox"
+            checked={onlineOnly}
+            onChange={(e) => setOnlineOnly(e.target.checked)}
+            className="h-4 w-4"
+          />
+        </div>
+      )}
 
       <div className="mb-6 flex flex-wrap gap-2">
         {ALL_TAGS.map((tag) => (

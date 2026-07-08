@@ -69,7 +69,6 @@ export default function VerifyPage() {
 
     let w = video.videoWidth || 640;
     let h = video.videoHeight || 480;
-    console.log("[AUDIT] capture: video dimensions", w, h);
 
     const MAX = 800;
     if (w > MAX || h > MAX) {
@@ -85,8 +84,6 @@ export default function VerifyPage() {
 
     ctx.drawImage(video, 0, 0, w, h);
     const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
-    console.log("[AUDIT] capture: dataUrl length", dataUrl.length);
-    console.log("[AUDIT] capture: estimated blob size", Math.round(dataUrl.length * 0.75));
     setCaptured(dataUrl);
     setStep("processing");
 
@@ -102,34 +99,28 @@ export default function VerifyPage() {
     setError("");
 
     const blob = dataUrlToBlob(captured);
-    console.log("[AUDIT] handleVerify: blob size", blob.size, "type", blob.type);
 
     try {
       const formData = new FormData();
       formData.append("selfie", blob, "selfie.jpg");
-      console.log("[AUDIT] handleVerify: FormData ready, blob size", blob.size, "type", blob.type);
 
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), 15000);
 
-      console.log("[AUDIT] handleVerify: sending POST /api/auth/verify-selfie");
       const res = await fetch("/api/auth/verify-selfie", {
         method: "POST",
         body: formData,
         signal: ac.signal,
       });
       clearTimeout(timer);
-      console.log("[AUDIT] handleVerify: response status", res.status, res.ok);
 
       if (!res.ok) {
         const data = await res.json();
-        console.log("[AUDIT] handleVerify: error response", data);
         throw new Error(data.error?.message || "Verification failed");
       }
 
       router.push("/interests");
     } catch (err) {
-      console.log("[AUDIT] handleVerify: caught error", err instanceof Error ? err.message : err);
       if (err instanceof DOMException && err.name === "AbortError") {
         setError("Request timed out. Please try again.");
       } else {

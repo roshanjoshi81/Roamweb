@@ -55,16 +55,11 @@ export async function GET(request: Request) {
 
     const user = data.user;
 
-    // DIAGNOSTIC: trace phone value and profile existence
-    console.log("[DIAG] callback: user_id=", user.id, "user.phone=", user.phone, "phone_to_insert=", (user.phone || null));
-
     const { data: profile } = await supabase
       .from("users")
       .select("id, onboarding_step")
       .eq("auth_user_id", user.id)
       .maybeSingle();
-
-    console.log("[DIAG] callback: existing_profile_found=", !!profile, "profile_id=", profile?.id);
 
     if (!profile) {
       const displayName =

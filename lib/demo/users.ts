@@ -2,6 +2,7 @@ export interface DemoUser {
   id: string;
   authUserId: string;
   firstName: string;
+  username: string | null;
   hangoutStyle: "targeted" | "open" | "broadcast";
   trustScore: number;
   totalHangouts: number;
@@ -30,6 +31,7 @@ export const DEMO_USERS: DemoUser[] = [
     id: "demo-user-1",
     authUserId: "demo-auth-1",
     firstName: "Aanya",
+    username: "@aanya",
     hangoutStyle: "open",
     trustScore: 4.8,
     totalHangouts: 12,
@@ -60,6 +62,7 @@ export const DEMO_USERS: DemoUser[] = [
     id: "demo-user-2",
     authUserId: "demo-auth-2",
     firstName: "Bibek",
+    username: "@bibek",
     hangoutStyle: "targeted",
     trustScore: 4.5,
     totalHangouts: 8,
@@ -90,6 +93,7 @@ export const DEMO_USERS: DemoUser[] = [
     id: "demo-user-3",
     authUserId: "demo-auth-3",
     firstName: "Diya",
+    username: "@diya",
     hangoutStyle: "broadcast",
     trustScore: 4.9,
     totalHangouts: 15,
@@ -120,6 +124,7 @@ export const DEMO_USERS: DemoUser[] = [
     id: "demo-user-4",
     authUserId: "demo-auth-4",
     firstName: "Eeshit",
+    username: "@eeshit",
     hangoutStyle: "targeted",
     trustScore: 4.2,
     totalHangouts: 5,
@@ -150,6 +155,7 @@ export const DEMO_USERS: DemoUser[] = [
     id: "demo-user-5",
     authUserId: "demo-auth-5",
     firstName: "Priya",
+    username: "@priya",
     hangoutStyle: "open",
     trustScore: 4.6,
     totalHangouts: 10,

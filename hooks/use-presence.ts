@@ -83,22 +83,26 @@ export function usePresence(userId: string | null) {
           type: "broadcast",
           event: "presence",
           payload: { userId, status: "online" },
-        });
+        }).catch(() => {});
       }
     });
 
     channelRef.current = channel;
 
     const heartbeat = setInterval(async () => {
-      const now = Date.now();
-      const inactiveFor = now - lastActivityRef.current;
-      const newStatus: PresenceStatus = inactiveFor >= AWAY_TIMEOUT ? "away" : "online";
-      statusRef.current = newStatus;
-      await channel.send({
-        type: "broadcast",
-        event: "presence",
-        payload: { userId, status: newStatus },
-      });
+      try {
+        const now = Date.now();
+        const inactiveFor = now - lastActivityRef.current;
+        const newStatus: PresenceStatus = inactiveFor >= AWAY_TIMEOUT ? "away" : "online";
+        statusRef.current = newStatus;
+        await channel.send({
+          type: "broadcast",
+          event: "presence",
+          payload: { userId, status: newStatus },
+        });
+      } catch {
+        // presence heartbeat failed silently
+      }
     }, HEARTBEAT_INTERVAL);
 
     const handleBeforeUnload = () => {
@@ -106,7 +110,7 @@ export function usePresence(userId: string | null) {
         type: "broadcast",
         event: "presence",
         payload: { userId, status: "offline" },
-      });
+      }).catch(() => {});
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
 

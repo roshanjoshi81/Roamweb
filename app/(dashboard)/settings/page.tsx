@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { useTheme } from "@/components/theme-provider";
 import { useToast } from "@/components/ui/toast";
 import { createClient } from "@/lib/supabase/client";
 
-import { Sun, Moon, Monitor, Trash2, Download, LogOut, Search, Shield, Bell, Globe, UserX } from "lucide-react";
+import { Sun, Moon, Monitor, Trash2, Download, LogOut, Search, Shield, Bell, Globe, UserX, User, ArrowRight } from "lucide-react";
 
 const LANGUAGES = [
   { value: "en", label: "English" },
@@ -252,6 +253,21 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-4xl p-4 md:p-6 space-y-6">
       <h1 className="text-2xl font-bold text-text-primary">Settings</h1>
+
+      <Card>
+        <CardContent className="p-4">
+          <Link href="/profile" className="flex items-center justify-between rounded-lg border border-border-default p-3 hover:bg-bg-secondary transition-colors">
+            <div className="flex items-center gap-3">
+              <User className="h-5 w-5 text-text-secondary" />
+              <div>
+                <p className="text-sm font-medium text-text-primary">Edit Profile</p>
+                <p className="text-xs text-text-secondary">Username, bio, photos, interests, and personal info</p>
+              </div>
+            </div>
+            <ArrowRight className="h-4 w-4 text-text-tertiary" />
+          </Link>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><Sun className="h-4 w-4" /> Theme</CardTitle></CardHeader>

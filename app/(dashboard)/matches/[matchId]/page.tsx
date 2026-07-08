@@ -321,6 +321,20 @@ export default function ChatPage() {
     return new Date(Date.now() + ms).toISOString();
   };
 
+  const handleSuggestMeetup = async () => {
+    if (isDemoMode) {
+      toast("Meetup suggested! (Demo mode)", "success");
+      return;
+    }
+    try {
+      const { suggestMeetup } = await import("@/actions/matches");
+      await suggestMeetup(matchId);
+      toast("Meetup suggested! You can now chat freely.", "success");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Failed to suggest meetup", "error");
+    }
+  };
+
   const handleSend = async (content: string, replyToId?: string) => {
     if (!myId) return;
 
@@ -515,7 +529,11 @@ export default function ChatPage() {
         <Button variant="ghost" size="icon" onClick={toggleMute} loading={muteLoading} title={isMuted ? "Unmute" : "Mute"}>
           {isMuted ? <BellOff className="h-5 w-5 text-text-tertiary" /> : <Bell className="h-5 w-5" />}
         </Button>
-        <Button variant="ghost" size="icon"><Info className="h-5 w-5" /></Button>
+        <Button variant="ghost" size="icon" asChild>
+          <Link href={`/nearby/${otherUser?.id ?? "#"}`}>
+            <Info className="h-5 w-5" />
+          </Link>
+        </Button>
       </div>
 
       {showSearch && (
@@ -624,7 +642,7 @@ export default function ChatPage() {
 
       {messagesRemaining <= 5 && messagesRemaining > 0 && (
         <div className="border-t border-border-default px-4 py-2">
-          <Button variant="outline" size="sm" className="w-full">
+          <Button variant="outline" size="sm" className="w-full" onClick={handleSuggestMeetup}>
             <Calendar className="mr-2 h-4 w-4" /> Suggest a Meetup
           </Button>
         </div>

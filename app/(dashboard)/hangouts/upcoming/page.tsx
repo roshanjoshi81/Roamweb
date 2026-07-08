@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ export default function UpcomingPage() {
   }>>([]);
   const [loading, setLoading] = useState(true);
   const { isDemoMode, currentDemoUser } = useDemo();
+  const router = useRouter();
 
   useEffect(() => {
     async function load() {
@@ -167,7 +169,7 @@ export default function UpcomingPage() {
                   </div>
                 </div>
                 <div className="shrink-0 space-y-2">
-                  <Button size="sm" variant="primary">Join</Button>
+                  <Button size="sm" variant="primary" onClick={() => router.push(`/matches/${hangout.id}`)}>Join</Button>
                 </div>
               </CardContent>
             </Card>
